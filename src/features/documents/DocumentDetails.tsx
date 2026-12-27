@@ -45,7 +45,7 @@ export default function DocumentDetails({ document, conference }: Props) {
       <PageHeader title={document.titleText} resultLabel={`Last updated ${updatedLabel}`} />
 
       <section className="ui-document-body">
-        <Markdown content={document.bodyText} />
+        <Markdown content={document.bodyText} headingStart={2} />
       </section>
     </article>
   );

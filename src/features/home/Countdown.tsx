@@ -33,7 +33,6 @@ const COUNTDOWN_VARIANTS: Record<
     labelClassName: string;
     separatorClassName: string;
     settledValueColor: string;
-    liveAnnouncements: boolean;
     glowSize: string;
   }
 > = {
@@ -46,7 +45,6 @@ const COUNTDOWN_VARIANTS: Record<
     labelClassName: "ui-countdown-label-large",
     separatorClassName: "ui-countdown-separator-large",
     settledValueColor: "var(--color-fg)",
-    liveAnnouncements: true,
     glowSize: "ui-countdown-glow-large",
   },
   tiny: {
@@ -58,9 +56,15 @@ const COUNTDOWN_VARIANTS: Record<
     labelClassName: "ui-countdown-label-tiny",
     separatorClassName: "ui-countdown-separator-tiny",
     settledValueColor: "var(--color-muted)",
-    liveAnnouncements: false,
     glowSize: "ui-countdown-glow-tiny",
   },
+};
+
+const COMPACT_LABELS: Record<TimerUnitKey, string> = {
+  days: "Days",
+  hours: "Hrs",
+  minutes: "Min",
+  seconds: "Sec",
 };
 
 const COUNTDOWN_UNIT_TEXT_CLASS_NAMES: Record<TimerUnitKey, string> = {
@@ -280,7 +284,9 @@ function CountdownUnit({
         </span>
       </div>
 
-      <span className={`${variant.labelClassName} ${museoFont.className}`}>{unit.label}</span>
+      <span className={`${variant.labelClassName} ${museoFont.className}`}>
+        {variant === COUNTDOWN_VARIANTS.tiny ? COMPACT_LABELS[unit.key] : unit.label}
+      </span>
     </div>
   );
 }
@@ -325,13 +331,7 @@ export default function Countdown({ conference, size = "large" }: Props) {
   if (expired) return null;
 
   return (
-    <section aria-label="Countdown to conference kickoff" className={variant.sectionClassName}>
-      {variant.liveAnnouncements && (
-        <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
-          {liveLabel}
-        </p>
-      )}
-
+    <div className={variant.sectionClassName}>
       <div
         role="timer"
         aria-label={`${conference.name}: ${liveLabel}`}
@@ -354,6 +354,6 @@ export default function Countdown({ conference, size = "large" }: Props) {
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }

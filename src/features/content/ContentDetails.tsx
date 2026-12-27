@@ -91,7 +91,7 @@ export default function ContentDetails(props: Props) {
           actionsInline
           media={
             visibleLogoUrl ? (
-              <div aria-label={`${content.title} logo`} className="ui-content-detail-header-media">
+              <div className="ui-content-detail-header-media">
                 <Image
                   src={visibleLogoUrl}
                   alt=""
@@ -134,7 +134,7 @@ export default function ContentDetails(props: Props) {
                   to={tagPath(conference, tag.id)}
                   aria-label={`Show schedule for ${tag.label}`}
                   className="ui-focus-ring ui-tag-chip ui-tag-chip-strong ui-tag-link ui-tag-link-detail"
-                  style={{ backgroundColor: tag.colorBackground, color: tag.colorForeground }}
+                  style={getAccentStyle(tag.colorBackground)}
                 >
                   {tag.label}
                 </Link>

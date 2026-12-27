@@ -82,8 +82,8 @@
 
 .ui-schedule-view-link[aria-current="page"],
 .ui-schedule-tool-link[aria-current="page"] {
-  border-color: color-mix(in oklab, var(--accent), transparent 55%);
-  background: color-mix(in oklab, var(--surface-elevated), transparent 8%);
+  border-color: var(--accent-success);
+  background: color-mix(in oklab, var(--accent-success) 12%, var(--surface-elevated));
   color: white;
 }
 
@@ -308,16 +308,6 @@
   scroll-padding-inline: var(--space-1);
 }
 
-.ui-schedule-tabs-tray[data-can-scroll-earlier="true"] .ui-schedule-tab-scroll {
-  padding-left: calc(var(--control-min) - var(--space-1));
-  scroll-padding-left: calc(var(--control-min) + var(--space-2));
-}
-
-.ui-schedule-tabs-tray[data-can-scroll-later="true"] .ui-schedule-tab-scroll {
-  padding-right: calc(var(--control-min) - var(--space-1));
-  scroll-padding-right: calc(var(--control-min) + var(--space-2));
-}
-
 .ui-schedule-tab-list {
   display: flex;
   min-width: max-content;
@@ -359,7 +349,7 @@
   align-items: center;
   gap: var(--space-2);
   border-radius: 1rem;
-  border-width: 1px;
+  border: 1px solid transparent;
   padding: var(--space-2) 0.875rem;
   font-size: 0.875rem;
   white-space: nowrap;
@@ -370,8 +360,8 @@
 }
 
 .ui-schedule-day-tab[aria-selected="true"] {
-  border-color: color-mix(in oklab, var(--accent), transparent 55%);
-  background: color-mix(in oklab, var(--surface-elevated), transparent 8%);
+  border-color: var(--accent-success);
+  background: color-mix(in oklab, var(--accent-success) 12%, var(--surface-elevated));
   color: white;
 }
 

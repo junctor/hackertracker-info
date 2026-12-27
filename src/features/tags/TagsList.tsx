@@ -54,7 +54,6 @@ function TagPill({
 }) {
   const style = {
     "--filter-tag-bg": tag.colorBackground,
-    "--filter-tag-fg": tag.colorForeground,
   } as CSSProperties;
 
   return (

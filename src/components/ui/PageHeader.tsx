@@ -41,7 +41,7 @@ export default function PageHeader({
   const debounceTimerRef = useRef<number | null>(null);
   const debounceVersionRef = useRef(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const isComposingRef = useRef(false);
+  const [isComposing, setIsComposing] = useState(false);
   const submittedDraftValueRef = useRef<string | null>(null);
   const onSubmitRef = useRef(search?.onSubmit);
   const onDebouncedSubmitRef = useRef(search?.onDebouncedSubmit);
@@ -101,14 +101,14 @@ export default function PageHeader({
   }, [search?.value]);
 
   useEffect(() => {
-    if (!hasDebouncedSubmit || !isSubmitSearch || isComposingRef.current) return;
+    if (!hasDebouncedSubmit || !isSubmitSearch || isComposing) return;
 
     const currentVersion = debounceVersionRef.current + 1;
     debounceVersionRef.current = currentVersion;
     clearDebounceTimer();
 
     debounceTimerRef.current = window.setTimeout(() => {
-      if (debounceVersionRef.current !== currentVersion || isComposingRef.current) return;
+      if (debounceVersionRef.current !== currentVersion || isComposing) return;
 
       submittedDraftValueRef.current = draftSearchValue;
       onDebouncedSubmitRef.current?.(draftSearchValue);
@@ -116,7 +116,14 @@ export default function PageHeader({
     }, searchDebounceMs);
 
     return clearDebounceTimer;
-  }, [clearDebounceTimer, draftSearchValue, hasDebouncedSubmit, isSubmitSearch, searchDebounceMs]);
+  }, [
+    clearDebounceTimer,
+    draftSearchValue,
+    hasDebouncedSubmit,
+    isComposing,
+    isSubmitSearch,
+    searchDebounceMs,
+  ]);
 
   useEffect(() => clearDebounceTimer, [clearDebounceTimer]);
 
@@ -148,7 +155,7 @@ export default function PageHeader({
           role={search ? "search" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
-            if (search?.onSubmit && !isComposingRef.current) {
+            if (search?.onSubmit && !isComposing) {
               submitCurrentSearch(draftSearchValue);
             }
           }}
@@ -173,7 +180,7 @@ export default function PageHeader({
                     const nextValue = e.currentTarget.value;
                     if (isSubmitSearch) {
                       setDraftSearchValue(nextValue);
-                      if (!nextValue && !isComposingRef.current) {
+                      if (!nextValue && !isComposing) {
                         submitCurrentSearch("");
                       }
                     } else {
@@ -181,11 +188,11 @@ export default function PageHeader({
                     }
                   }}
                   onCompositionStart={() => {
-                    isComposingRef.current = true;
+                    setIsComposing(true);
                     clearDebounceTimer();
                   }}
                   onCompositionEnd={(e) => {
-                    isComposingRef.current = false;
+                    setIsComposing(false);
                     setDraftSearchValue(e.currentTarget.value);
                   }}
                   autoComplete="off"

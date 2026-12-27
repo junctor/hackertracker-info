@@ -1,17 +1,3 @@
-import { contentPath } from "./routes";
-
-type CalendarContent = {
-  description?: string;
-  id: number;
-  title: string;
-};
-
-type CalendarSession = {
-  begin: string;
-  end: string;
-  id: number;
-};
-
 const MAX_LINE_LEN = 75;
 const CRLF = "\r\n";
 const REPLACEMENT_CHAR = "\uFFFD";
@@ -29,7 +15,7 @@ const toWellFormedText = (text: string) => {
       const next = text.charCodeAt(i + 1);
 
       if (next >= 0xdc00 && next <= 0xdfff) {
-        out += text[i] + text[i + 1];
+        out += text.slice(i, i + 2);
         i += 1;
       } else {
         out += REPLACEMENT_CHAR;
@@ -37,7 +23,7 @@ const toWellFormedText = (text: string) => {
     } else if (current >= 0xdc00 && current <= 0xdfff) {
       out += REPLACEMENT_CHAR;
     } else {
-      out += text[i];
+      out += text.charAt(i);
     }
   }
 
@@ -50,7 +36,7 @@ const escapeICalText = (text = "") =>
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n");
 
 /** Format a UTC Date to iCal “YYYYMMDDTHHMMSSZ” */
 const formatICalDate = (d: Date) => {
@@ -96,7 +82,43 @@ const foldLine = (line: string) => {
   return pieces.join(CRLF);
 };
 
-export const createICalBlob = (ics: string) =>
+type CalendarEvent = {
+  uid: string;
+  product: string;
+  start: Date;
+  end: Date;
+  title: string;
+  url: string;
+  location?: string | null;
+  description?: string;
+};
+
+export function serializeICalEvent(event: CalendarEvent): string {
+  return [
+    "BEGIN:VCALENDAR",
+    "METHOD:PUBLISH",
+    "VERSION:2.0",
+    `PRODID:-//hackertracker//${event.product} Calendar 1.0//EN`,
+    "BEGIN:VEVENT",
+    `UID:${event.uid}`,
+    "SEQUENCE:0",
+    `DTSTAMP:${formatICalDate(new Date())}`,
+    `DTSTART:${formatICalDate(event.start)}`,
+    `DTEND:${formatICalDate(event.end)}`,
+    "STATUS:CONFIRMED",
+    "CATEGORIES:CONFERENCE",
+    `SUMMARY:${escapeICalText(event.title)}`,
+    `URL:${event.url}`,
+    `LOCATION:${escapeICalText(event.location ?? "")}`,
+    `DESCRIPTION:${escapeICalText(event.description)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ]
+    .map(foldLine)
+    .join(CRLF);
+}
+
+const createICalBlob = (ics: string) =>
   new Blob([ics], {
     type: "text/calendar;charset=utf-8",
   });
@@ -118,76 +140,3 @@ export const openICal = (ics: string, filename: string) => {
     setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_REVOKE_DELAY_MS);
   }
 };
-
-/** Generate a full iCal string for a session */
-export const generateICal = (
-  conferenceSlug: string,
-  content: CalendarContent,
-  session: CalendarSession,
-  locationName?: string,
-): string => {
-  const start = new Date(session.begin);
-  const end = new Date(session.end);
-
-  if (Number.isNaN(start.getTime())) {
-    throw new RangeError("Calendar session start date is invalid.");
-  }
-  if (Number.isNaN(end.getTime())) {
-    throw new RangeError("Calendar session end date is invalid.");
-  }
-  if (end.getTime() < start.getTime()) {
-    throw new RangeError("Calendar session end date cannot be earlier than its start date.");
-  }
-
-  const dtstamp = formatICalDate(new Date());
-  const dtstart = formatICalDate(start);
-  const dtend = formatICalDate(end);
-  const uid = `defcon-${content.id}-${session.id}@info.defcon.org`;
-  const summary = escapeICalText(content.title);
-  const description = escapeICalText(content.description ?? "");
-  const location = escapeICalText(locationName ?? "");
-  const url = `https://info.defcon.org${contentPath(conferenceSlug, content.id)}`;
-
-  const lines: string[] = [
-    "BEGIN:VCALENDAR",
-    "METHOD:PUBLISH",
-    "VERSION:2.0",
-    `PRODID:-//hackertracker//${conferenceSlug} Calendar 1.0//EN`,
-    "BEGIN:VEVENT",
-    `UID:${uid}`,
-    `SEQUENCE:0`,
-    `DTSTAMP:${dtstamp}`,
-    `DTSTART:${dtstart}`,
-    `DTEND:${dtend}`,
-    "STATUS:CONFIRMED",
-    "CATEGORIES:CONFERENCE",
-    `SUMMARY:${summary}`,
-    `URL:${url}`,
-    `LOCATION:${location}`,
-    `DESCRIPTION:${description}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-
-  if (lines.length === 0) return "";
-  let out = foldLine(lines[0]);
-  for (let i = 1; i < lines.length; i += 1) {
-    out += CRLF + foldLine(lines[i]);
-  }
-  return out;
-};
-
-export const addSessionToCalendar = (
-  conferenceSlug: string,
-  content: CalendarContent,
-  session: CalendarSession,
-  locationName: string | undefined,
-  filename: string,
-  setStatus: (status: string) => void,
-) => {
-  const ics = generateICal(conferenceSlug, content, session, locationName);
-  openICal(ics, filename);
-  setStatus("Calendar file opened.");
-};
-
-export default generateICal;

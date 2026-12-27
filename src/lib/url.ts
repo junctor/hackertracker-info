@@ -69,3 +69,12 @@ export function getSafeImageHref(value?: string | null): string | null {
     return null;
   }
 }
+
+export function getSafeMarkdownHref(value?: string | null): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("#")) return trimmed;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\"))
+    return trimmed;
+  return getSafeExternalHref(trimmed);
+}

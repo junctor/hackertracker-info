@@ -1,90 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router";
 
-import Image from "@/components/Image";
 import PageHeader from "@/components/ui/PageHeader";
 import { ConferenceManifest } from "@/lib/conferences";
 import { getDirectorySectionInitial } from "@/lib/directoryText";
+import { useVisibleCount } from "@/lib/hooks/useVisibleCount";
 import { personPath } from "@/lib/routes";
 import { PeopleCardsView } from "@/lib/types/ht-types";
-import { getSafeImageHref } from "@/lib/url";
 
-import { getPersonInitials } from "./personInitials";
+import PersonCard from "./PersonCard";
+import { getDisplayName, getDisplayTitle, getPersonAvatarUrl } from "./personDisplay";
 
 type Props = {
   people: PeopleCardsView;
   conference: ConferenceManifest;
 };
 
-type AvatarRecord = {
-  avatar?: { url?: string | null } | string | null;
-  avatarUrl?: string | null;
-  image?: string | null;
-  imageUrl?: string | null;
-  name?: string | null;
-  title?: string | null;
-};
-
-type PersonCardProps = {
-  brokenAvatarIds: Record<number, true>;
-  conference: ConferenceManifest;
-  onAvatarError: (personId: number) => void;
-  person: PeopleCardsView[number];
-  query: string;
-};
-
 const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
-
-function getTrimmedText(value?: string | null): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function getPersonName(name?: string | null): string {
-  return getTrimmedText(name).replace(/\s+/g, " ");
-}
-
-function getDisplayName(name?: string | null): string {
-  return getPersonName(name) || "Unknown person";
-}
-
-function getDisplayTitle(title?: string | null): string | null {
-  return getTrimmedText(title) || null;
-}
-
-function getPersonAvatarUrl(person: AvatarRecord): string | null {
-  const nestedAvatar = person.avatar;
-  const nestedAvatarUrl =
-    typeof nestedAvatar === "string"
-      ? nestedAvatar
-      : nestedAvatar && typeof nestedAvatar.url === "string"
-        ? nestedAvatar.url
-        : null;
-
-  const candidates = [person.avatarUrl, person.imageUrl, person.image, nestedAvatarUrl];
-
-  for (const candidate of candidates) {
-    const normalized = getTrimmedText(candidate);
-    const safeUrl = getSafeImageHref(normalized);
-    if (safeUrl) return safeUrl;
-  }
-
-  return null;
-}
-
-function highlight(text: string, rawQuery: string) {
-  const q = rawQuery.trim();
-  if (!q) return text;
-  const idx = text.toLowerCase().indexOf(q.toLowerCase());
-  if (idx === -1) return text;
-
-  return (
-    <>
-      {text.slice(0, idx)}
-      <mark className="ui-search-highlight">{text.slice(idx, idx + q.length)}</mark>
-      {text.slice(idx + q.length)}
-    </>
-  );
-}
 
 function groupPeopleByInitial(people: PeopleCardsView) {
   const groups: Array<{ initial: string; people: PeopleCardsView }> = [];
@@ -103,56 +35,11 @@ function groupPeopleByInitial(people: PeopleCardsView) {
   return groups;
 }
 
-function PersonCard({
-  brokenAvatarIds,
-  conference,
-  onAvatarError,
-  person,
-  query,
-}: PersonCardProps) {
-  const personName = getDisplayName(person.name);
-  const personTitle = getDisplayTitle(person.title);
-  const personInitials = getPersonInitials(person.name) || getPersonInitials(personName);
-  const avatarUrl = getPersonAvatarUrl(person);
-  const showAvatarImage = Boolean(avatarUrl) && !brokenAvatarIds[person.id];
-
-  return (
-    <Link to={personPath(conference, person.id)} className="ui-focus-ring ui-person-list-link">
-      <article className="ui-card ui-card-interactive ui-person-list-card">
-        <div className="ui-person-avatar ui-person-avatar-small">
-          {showAvatarImage && avatarUrl ? (
-            <Image
-              src={avatarUrl}
-              alt={personName}
-              fillContainer
-              sizes="(min-width: 640px) 3.75rem, 3rem"
-              className="ui-image-cover"
-              onError={() => onAvatarError(person.id)}
-            />
-          ) : (
-            <span className="ui-person-initials" aria-hidden="true">
-              {personInitials}
-            </span>
-          )}
-        </div>
-
-        <div className="ui-person-card-copy">
-          <h2 className="ui-card-title">
-            <span className="ui-clamp-two">{highlight(personName, query)}</span>
-          </h2>
-          {personTitle ? <p className="ui-card-meta ui-clamp-two">{personTitle}</p> : null}
-        </div>
-      </article>
-    </Link>
-  );
-}
-
 export default function PeopleList({ people, conference }: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const resultsStartRef = useRef<HTMLDivElement | null>(null);
   const previousQueryRef = useRef(query);
-  const [brokenAvatarIds, setBrokenAvatarIds] = useState<Record<number, true>>({});
   const trimmedQuery = query.trim();
   const submitSearch = useCallback(
     (nextQuery: string) => {
@@ -203,15 +90,10 @@ export default function PeopleList({ people, conference }: Props) {
   }, [people, searchablePeople, trimmedQuery]);
   const hasSearch = trimmedQuery.length > 0;
   const resultCountLabel = `${filtered.length} ${filtered.length === 1 ? "person" : "people"}`;
-  const groupedPeople = useMemo(() => groupPeopleByInitial(filtered), [filtered]);
-
-  const handleAvatarError = useCallback(
-    (personId: number) => {
-      setBrokenAvatarIds((current) =>
-        current[personId] ? current : { ...current, [personId]: true },
-      );
-    },
-    [setBrokenAvatarIds],
+  const [visibleCount, showMore, loadMoreRef] = useVisibleCount(60, trimmedQuery, true);
+  const groupedPeople = useMemo(
+    () => groupPeopleByInitial(filtered.slice(0, visibleCount)),
+    [filtered, visibleCount],
   );
 
   useEffect(() => {
@@ -276,11 +158,12 @@ export default function PeopleList({ people, conference }: Props) {
                   {group.people.map((person) => (
                     <li key={person.id} className="ui-grid-card-item">
                       <PersonCard
-                        brokenAvatarIds={brokenAvatarIds}
-                        conference={conference}
-                        onAvatarError={handleAvatarError}
-                        person={person}
+                        href={personPath(conference, person.id)}
+                        name={getDisplayName(person.name)}
+                        title={getDisplayTitle(person.title)}
+                        avatarUrl={getPersonAvatarUrl(person)}
                         query={query}
+                        headingLevel="h3"
                       />
                     </li>
                   ))}
@@ -288,6 +171,16 @@ export default function PeopleList({ people, conference }: Props) {
               </section>
             );
           })}
+          {visibleCount < filtered.length && (
+            <button
+              ref={loadMoreRef}
+              type="button"
+              onClick={showMore}
+              className="ui-btn-base ui-btn-secondary ui-focus-ring"
+            >
+              Show more people
+            </button>
+          )}
         </div>
       )}
     </section>

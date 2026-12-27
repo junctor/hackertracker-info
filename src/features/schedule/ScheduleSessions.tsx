@@ -2,11 +2,9 @@ import {
   ArrowDownCircleIcon,
   BookmarkIcon,
   ClockIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ListBulletIcon,
 } from "@heroicons/react/24/outline";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { Virtuoso, type Components, type VirtuosoHandle } from "react-virtuoso";
 
@@ -20,6 +18,7 @@ import { sessionDayTable, tabDateTitle } from "@/lib/dates";
 
 import ClearFilterButton from "../filters/ClearFilterButton";
 import FilterButton from "../filters/FilterButton";
+import ScheduleDayTabs from "./ScheduleDayTabs";
 import ScheduleExportMenu from "./ScheduleExportMenu";
 import ScheduleSessionItem from "./ScheduleSessionItem";
 
@@ -118,13 +117,6 @@ const VIRTUOSO_COMPONENTS: Components<ScheduleSessionViewModel, VirtuosoContext>
   Footer: VirtuosoFooter,
 };
 
-const TAB_SCROLL_EDGE_TOLERANCE_PX = 2;
-const TAB_SCROLL_SETTLE_DELAY_MS = 360;
-
-function prefersReducedMotion() {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-}
-
 export default function ScheduleSessions({
   conf,
   days,
@@ -165,19 +157,9 @@ export default function ScheduleSessions({
   onClearTagFilters?: () => void;
 }) {
   const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
-  const [tabScrollState, setTabScrollState] = useState({
-    canScrollEarlier: false,
-    canScrollLater: false,
-  });
-  const tabScrollRef = useRef<HTMLDivElement | null>(null);
-  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const handledJumpRequestRef = useRef<number | null>(null);
-  const pendingTabScrollUpdateRef = useRef<{
-    frameId: number | null;
-    timeoutId: number | null;
-  }>({ frameId: null, timeoutId: null });
   const jumpTimersRef = useRef<{
     frameId: number | null;
     scrollTimeoutId: number | null;
@@ -191,74 +173,11 @@ export default function ScheduleSessions({
 
     return days[0]?.day ?? "";
   }, [days, selectedDay]);
-  const dayKeys = useMemo(() => days.map(({ day }) => day).join("|"), [days]);
-
-  const updateTabScrollState = useCallback(() => {
-    const scrollEl = tabScrollRef.current;
-
-    if (!scrollEl) {
-      setTabScrollState({ canScrollEarlier: false, canScrollLater: false });
-      return;
-    }
-
-    const maxScrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
-    const canScrollEarlier = scrollEl.scrollLeft > TAB_SCROLL_EDGE_TOLERANCE_PX;
-    const canScrollLater = maxScrollLeft - scrollEl.scrollLeft > TAB_SCROLL_EDGE_TOLERANCE_PX;
-
-    setTabScrollState((current) => {
-      if (
-        current.canScrollEarlier === canScrollEarlier &&
-        current.canScrollLater === canScrollLater
-      ) {
-        return current;
-      }
-
-      return { canScrollEarlier, canScrollLater };
-    });
-  }, []);
-
-  const queueTabScrollStateUpdate = useCallback(
-    (settleDelayMs = 120) => {
-      const pending = pendingTabScrollUpdateRef.current;
-
-      if (pending.frameId !== null) {
-        window.cancelAnimationFrame(pending.frameId);
-      }
-
-      if (pending.timeoutId !== null) {
-        window.clearTimeout(pending.timeoutId);
-      }
-
-      pending.frameId = window.requestAnimationFrame(() => {
-        pending.frameId = null;
-        updateTabScrollState();
-      });
-
-      pending.timeoutId = window.setTimeout(() => {
-        pending.timeoutId = null;
-        updateTabScrollState();
-      }, settleDelayMs);
-    },
-    [updateTabScrollState],
-  );
-
+  const previousDay = useRef(resolvedDay);
   useEffect(() => {
-    const pending = pendingTabScrollUpdateRef.current;
-
-    return () => {
-      if (pending.frameId !== null) {
-        window.cancelAnimationFrame(pending.frameId);
-      }
-
-      if (pending.timeoutId !== null) {
-        window.clearTimeout(pending.timeoutId);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
+    if (previousDay.current === resolvedDay) return;
+    previousDay.current = resolvedDay;
     if (!resolvedDay) return;
-
     const heading = headingRef.current;
     if (!heading || typeof window === "undefined") return;
 
@@ -271,125 +190,6 @@ export default function ScheduleSessions({
       window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
     }
   }, [resolvedDay]);
-
-  const handleTabKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLButtonElement>, index: number, day: string) => {
-      if (days.length === 0) return;
-
-      const lastIndex = days.length - 1;
-      let nextIndex = index;
-
-      switch (e.key) {
-        case "ArrowLeft":
-          e.preventDefault();
-          nextIndex = index === 0 ? lastIndex : index - 1;
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          nextIndex = index === lastIndex ? 0 : index + 1;
-          break;
-        case "Home":
-          e.preventDefault();
-          nextIndex = 0;
-          break;
-        case "End":
-          e.preventDefault();
-          nextIndex = lastIndex;
-          break;
-        case "Enter":
-          e.preventDefault();
-          if (resolvedDay !== day) {
-            onSelectDay(day);
-          }
-          return;
-        case " ":
-        case "Spacebar":
-          e.preventDefault();
-          if (resolvedDay !== day) {
-            onSelectDay(day);
-          }
-          return;
-        default:
-          return;
-      }
-
-      const nextDay = days[nextIndex]?.day;
-      if (!nextDay) return;
-
-      onSelectDay(nextDay);
-
-      const nextButton = tabButtonRefs.current[nextDay];
-      nextButton?.focus();
-      nextButton?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      queueTabScrollStateUpdate();
-    },
-    [days, onSelectDay, queueTabScrollStateUpdate, resolvedDay],
-  );
-
-  useEffect(() => {
-    const scrollEl = tabScrollRef.current;
-    if (!scrollEl) return;
-
-    updateTabScrollState();
-    if (dayKeys.length === 0) return;
-
-    const handleScrollStateChange = () => queueTabScrollStateUpdate();
-    let resizeObserver: ResizeObserver | null = null;
-
-    scrollEl.addEventListener("scroll", handleScrollStateChange, { passive: true });
-    window.addEventListener("resize", handleScrollStateChange);
-
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(handleScrollStateChange);
-      resizeObserver.observe(scrollEl);
-
-      const tabList = scrollEl.firstElementChild;
-      if (tabList) {
-        resizeObserver.observe(tabList);
-      }
-    }
-
-    return () => {
-      scrollEl.removeEventListener("scroll", handleScrollStateChange);
-      window.removeEventListener("resize", handleScrollStateChange);
-      resizeObserver?.disconnect();
-    };
-  }, [dayKeys, queueTabScrollStateUpdate, updateTabScrollState]);
-
-  useEffect(() => {
-    if (!resolvedDay || dayKeys.length === 0) {
-      updateTabScrollState();
-      return;
-    }
-
-    tabButtonRefs.current[resolvedDay]?.scrollIntoView({
-      block: "nearest",
-      inline: "nearest",
-      behavior: "auto",
-    });
-    queueTabScrollStateUpdate();
-  }, [dayKeys, queueTabScrollStateUpdate, resolvedDay, updateTabScrollState]);
-
-  const scrollDayTabs = useCallback(
-    (direction: "earlier" | "later") => {
-      const scrollEl = tabScrollRef.current;
-      if (!scrollEl) return;
-
-      const maxScrollLeft = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
-      const scrollDistance = Math.max(scrollEl.clientWidth - 48, scrollEl.clientWidth * 0.75);
-      const left =
-        direction === "earlier"
-          ? Math.max(0, scrollEl.scrollLeft - scrollDistance)
-          : Math.min(maxScrollLeft, scrollEl.scrollLeft + scrollDistance);
-
-      scrollEl.scrollTo({
-        left,
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-      });
-      queueTabScrollStateUpdate(TAB_SCROLL_SETTLE_DELAY_MS);
-    },
-    [queueTabScrollStateUpdate],
-  );
 
   const activeDay = days.find(({ day }) => day === resolvedDay) ?? null;
   const isBookmarksFilterActive = activeFilter === "bookmarks";
@@ -579,69 +379,15 @@ export default function ScheduleSessions({
       {days.length > 0 ? (
         <div className="ui-topbar ui-schedule-day-tabs">
           <div className="ui-container ui-schedule-tabs-inner">
-            <div
-              className="ui-inset-highlight-soft ui-schedule-tabs-tray"
-              data-can-scroll-earlier={tabScrollState.canScrollEarlier ? "true" : undefined}
-              data-can-scroll-later={tabScrollState.canScrollLater ? "true" : undefined}
-            >
-              {tabScrollState.canScrollEarlier ? (
-                <button
-                  type="button"
-                  className="ui-btn-base ui-focus-ring ui-schedule-tab-scroll-button ui-schedule-tab-scroll-button-earlier"
-                  aria-label="Scroll to earlier days"
-                  onClick={() => scrollDayTabs("earlier")}
-                >
-                  <ChevronLeftIcon className="ui-icon-sm" aria-hidden="true" />
-                </button>
-              ) : null}
-
-              <div
-                ref={tabScrollRef}
-                role="tablist"
-                aria-label="Schedule days"
-                aria-orientation="horizontal"
-                className="ui-scrollbar-none ui-schedule-tab-scroll"
-              >
-                <div className="ui-schedule-tab-list">
-                  {days.map(({ day, sessions }, index) => (
-                    <button
-                      key={day}
-                      ref={(el) => {
-                        tabButtonRefs.current[day] = el;
-                      }}
-                      id={`day-tab-${day}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={resolvedDay === day}
-                      aria-controls={`day-panel-${day}`}
-                      tabIndex={resolvedDay === day ? 0 : -1}
-                      className="ui-focus-ring ui-schedule-day-tab"
-                      onClick={() => onSelectDay(day)}
-                      onKeyDown={(e) => handleTabKeyDown(e, index, day)}
-                    >
-                      <span className="ui-schedule-day-tab-title">
-                        {tabDateTitle(day, conf.timezone)}
-                      </span>
-                      <span className="ui-schedule-day-count">
-                        {sessions.length}
-                        <span className="ui-visually-hidden"> sessions</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {tabScrollState.canScrollLater ? (
-                <button
-                  type="button"
-                  className="ui-btn-base ui-focus-ring ui-schedule-tab-scroll-button ui-schedule-tab-scroll-button-later"
-                  aria-label="Scroll to later days"
-                  onClick={() => scrollDayTabs("later")}
-                >
-                  <ChevronRightIcon className="ui-icon-sm" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
+            <ScheduleDayTabs
+              selectedDay={resolvedDay}
+              onSelectDay={onSelectDay}
+              days={days.map(({ day, sessions }) => ({
+                day,
+                label: tabDateTitle(day, conf.timezone),
+                count: sessions.length,
+              }))}
+            />
           </div>
         </div>
       ) : null}

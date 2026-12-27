@@ -1,133 +1,78 @@
 # info.defcon.org
 
-Official DEF CON schedule and event guide, published as static files.
+[info.defcon.org](https://info.defcon.org) is the official static DEF CON event guide. Browse schedules, speakers, villages, workshops, contests, announcements, and documents. Bookmarks stay in the browser.
 
-[![version](https://img.shields.io/badge/version-34.x-blue.svg)](https://github.com/junctor/hackertracker-info)
-[![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Vite+ / Vite 8](https://img.shields.io/badge/Bundler-Vite%2B%20%2F%20Vite_8-646CFF.svg)](https://viteplus.dev/)
-[![React 19](https://img.shields.io/badge/Framework-React_19-61DAFB.svg)](https://react.dev/)
-[![TypeScript 6](https://img.shields.io/badge/Language-TypeScript_6-3178C6.svg)](https://www.typescriptlang.org/)
-[![Vanilla CSS](https://img.shields.io/badge/Styling-Vanilla_CSS-1572B6.svg)](https://developer.mozilla.org/en-US/docs/Web/CSS)
+The React app reads a prebuilt conference export at runtime. A data refresh can update the guide without a new app build.
 
-`info.defcon.org` is the static web guide for DEF CON conference information. It browses talks, villages, workshops, contests, people, organizations, announcements, documents, and related event data from pre-generated JSON exports.
+|                  | [Hacker Tracker Web](https://github.com/junctor/hackertracker-web) | [Hacker Tracker Info](https://github.com/junctor/hackertracker-info) |
+| ---------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Site             | [hackertracker.app](https://hackertracker.app) on GitHub Pages     | [info.defcon.org](https://info.defcon.org) on a static host          |
+| Conference data  | Browser reads Firestore Lite                                       | Browser reads exported JSON from `/ht/`                              |
+| Example schedule | `/defcon34/schedule`                                               | `/defcon34/schedule/`                                                |
+| Bookmarks        | Content IDs per conference                                         | Session IDs                                                          |
+| Package manager  | pnpm with `pnpm-lock.yaml`                                         | npm with `package-lock.json`                                         |
 
-The app is a fully static Vite+ React application using React Router. Conference data is generated ahead of time, served from `public/ht/<conference-slug>/`, loaded client-side, and cached in IndexedDB after manifest validation. Bookmarks are stored locally with browser `localStorage`.
+## Quick start
 
-## Table of Contents
+Install the [Vite+ CLI](https://viteplus.dev/guide/) (`vp`). Run commands from the repository root. Both sites have been tested with Node.js 26. `vp env current` shows the selected runtime and package manager.
 
-- [Built With](#built-with)
-- [Getting Started](#getting-started)
-- [Static Hosting](#static-hosting)
-- [Strict CSP](#strict-csp)
-- [Static Data Export](#static-data-export)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
-- [Team](#team)
-- [License](#license)
-
-## Built With
-
-- Application
-  - React 19
-  - React Router
-  - TypeScript 6
-- Build and validation
-  - Vite+ on Vite 8 tooling
-  - Vite+ scripts through `vp`
-  - TypeScript project builds
-- Styling and content
-  - Vanilla CSS with project design tokens
-  - Local fonts and images from `public/`
-  - `react-markdown` with `remark-gfm`
-  - Heroicons
-  - GSAP
-- Data and runtime behavior
-  - Static JSON exports under `public/ht/<conference-slug>/`
-  - SWR-based data loading
-  - `react-virtuoso` for large lists
-  - Browser `localStorage` for bookmarks
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js compatible with the Vite+ toolchain.
-- npm, as declared by `packageManager` in `package.json`.
-
-### Installation
-
-```bash
+```sh
 git clone https://github.com/junctor/hackertracker-info.git
 cd hackertracker-info
 vp install
 ```
 
-### Development
+**A fresh clone has no conference data.** Git ignores `public/ht/`. Put an existing schema-4 export there or follow [Static data export](#static-data-export). Check that `public/ht/defcon34/manifest.json` exists, then run the dev server.
 
-```bash
-vp dev
+```sh
+vp run dev
 ```
 
-Open the local URL printed by Vite. Conference slugs are defined in `src/lib/conferences.ts`, and matching static data is expected under `public/ht/<conference-slug>/`.
+Open the printed URL and try `/defcon34/schedule/`. A single conference export is enough to browse that conference. The registry tests and runtime verification need data for every configured conference.
 
-### Production Build
+## Commands
 
-```bash
-vp run build
-```
+| Command                          | Purpose                                                           |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `vp install`                     | Install dependencies using the configured npm version             |
+| `vp run dev`                     | Start the development server                                      |
+| `vp check`                       | Check formatting and lint rules                                   |
+| `vp test`                        | Run the test suite                                                |
+| `vp run generate:public-indexes` | Regenerate data guides, sitemap, structured data, and `llms.txt`  |
+| `vp run build`                   | Regenerate public indexes, type-check, and build `dist/`          |
+| `vp run verify:runtime-json`     | Verify the public export and generated links against the registry |
+| `vp run preview`                 | Serve the production build locally                                |
+| `vp env doctor`                  | Diagnose Vite+ setup problems                                     |
 
-Production assets are written to `dist/`.
+Use `vp run build` for deployment. A successful build alone does not prove that the host has the required JSON files.
 
-To inspect the built site locally:
-
-```bash
-vp preview
-```
-
-### Linting, Formatting, and Validation
-
-```bash
-vp check
-vp lint
-vp fmt --check
-vp test
-```
-
-To apply formatter changes:
-
-```bash
-vp fmt
-```
-
-## Static Hosting
+## Static hosting
 
 The app is static-hosting compatible and does not require a Node server at runtime. Deploy the
 application bundle from `dist/` and serve the conference data directory at `/ht/`. Vite copies the
 current `public/ht` tree into `dist/ht` unchanged for an initial deployment, but `/ht/` may be
 replaced independently afterward without rebuilding the application bundle.
 
-The production host must serve `/index.html` for unknown application routes so direct navigation and refreshes can boot the React app. Static assets and JSON data should continue to be served from their requested paths.
+The production host must serve `/index.html` for unknown application routes so direct navigation and refreshes can boot the React app. Serve real files first, including `/apps/`, `/merch/`, `/tv/`, and the generated data guides. A missing `/ht/` file should return an error instead of the HTML application shell.
 
 Conference landing pages use `/<conference-slug>/menu/` as their canonical URL. First-level conference directories may also exist for static data guide pages such as `/<conference-slug>/data/`, so hosts should not rely on directory indexes for conference roots.
 
 ## Strict CSP
 
 `info.defcon.org` is a static React app and must stay compatible with the
-production CSP on the final HTTPS document response:
+document policy below. Check the final HTTPS response headers when diagnosing a deployment issue.
 
 ```http
 Content-Security-Policy: block-all-mixed-content ; default-src 'none' ; script-src 'self' ; style-src 'self' 'unsafe-inline' ; img-src 'self' data: ; connect-src https://firestore.googleapis.com/ 'self' ; font-src 'self' ; object-src 'self' ; media-src 'self' data: ; frame-src 'none' ; form-action 'none' ; frame-ancestors 'self' https://forum.defcon.org/ ; base-uri 'self' ; worker-src 'none' ; manifest-src 'none' ; sandbox allow-same-origin allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox
 ```
 
-Practical constraints for app code:
-
 - JavaScript must be bundled by Vite and served from this origin.
 - Stylesheets must be local and served from this origin.
 - Fonts must be self-hosted, such as files under `public/fonts`.
 - Images and media must be same-origin, except `data:` images/media are allowed.
-- Firestore is the only expected loaded external endpoint.
+- The policy permits Firestore connections. The guide itself loads same-origin JSON. Firestore access happens in the exporter.
 - Normal outbound links to stores, docs, GitHub, maps, or DEF CON pages are fine.
-- Do not add inline scripts or inline event handlers.
+- Keep new scripts and styles in local files. Avoid inline event handlers.
 - Do not add service workers, web workers, PWA manifests, iframes, object/embed
   content, external scripts, external stylesheets, or external fonts.
 
@@ -143,37 +88,35 @@ production document policy includes `style-src 'self' 'unsafe-inline'`, so those
 runtime style attributes are allowed. Do not remove virtualization unless the
 data scale changes enough that it is no longer needed.
 
-## Static Data Export
+## Static data export
 
-Conference JSON is produced by the companion exporter: [junctor/hackertracker-export](https://github.com/junctor/hackertracker-export).
+The [Hacker Tracker exporter](https://github.com/junctor/hackertracker-export) requires Go, network access, and read access to the Hacker Tracker Firestore project. Use its `info` command for the website. The `fetch` command produces raw inspection data.
 
-Typical local refresh workflow from a sibling exporter checkout:
+For a fresh setup, start in `hackertracker-info` with the exporter checked out beside it. Use an empty staging directory to keep old schema files out of the new export. Match the codes to [the conference registry](src/lib/conferences.ts).
 
-```bash
-cd hackertracker-export
-go run ./cmd/hackertracker info \
-  --conference DCTSG202610 \
-  --conference DCTME2026 \
-  --conference DCSG2 \
-  --conference DEFCON35 \
-  --conference DEFCON34 \
-  --conference DCSG2026 \
-  --conference DEFCONBAHRAIN2025 \
-  --conference DEFCON33
-rm -rf ../hackertracker-info/public/ht
-cp -R out/ht ../hackertracker-info/public/ht
+```sh
+cd ../hackertracker-export
+stage=$(mktemp -d)
+go run ./cmd/hackertracker info --out "$stage/ht" \
+  --conference DCTSG202610 --conference DCTME2026 \
+  --conference DCSG2 --conference DEFCON35 \
+  --conference DEFCON34 --conference DCSG2026 \
+  --conference DEFCONBAHRAIN2025 --conference DEFCON33
 cd ../hackertracker-info
-node scripts/verify-runtime-json-links.mjs
-vp test
+node scripts/verify-runtime-json-links.mjs "$stage"
 ```
 
-The conference codes should match the `code` values in this file's
-`src/lib/conferences.ts`. Replacing the whole directory prevents removed schema files from
-surviving a merge. Production data refreshes should likewise publish `out/ht` directly to the
-host's `/ht` directory. No Vite build or public-index generation is required; the browser reads
-the JSON at runtime and uses the manifest to invalidate its IndexedDB cache.
+After verification succeeds, install the export. The following commands keep an existing export in the staging directory for rollback.
 
-Typical data layout:
+```sh
+if [ -d public/ht ]; then mv public/ht "$stage/previous-ht"; fi
+mv "$stage/ht" public/ht
+vp run verify:runtime-json
+```
+
+For a data-only production refresh, publish the verified tree as a complete replacement for `/ht/`. The browser checks the conference manifest on first use after a page load. A new `buildTimestamp` or `schemaVersion` invalidates the conference's IndexedDB entries. Registry or route changes also require an app build.
+
+### Export layout
 
 ```text
 public/ht/<conference-slug>/
@@ -189,7 +132,7 @@ public/ht/<conference-slug>/
 The website upload is schema-4 runtime data only. It does not publish schema-3 aggregate details,
 `raw/`, `entities/`, `indexes/`, or unused session, location, and tag detail views. The app expects
 exported runtime artifacts to match the fixed contract in `src/lib/dataContract.ts` and the types
-in `src/lib/types/ht-types/`. Referenced data files include:
+in `src/lib/types/ht-types/`. The [verification script](scripts/verify-runtime-json-links.mjs) checks these files.
 
 - `conference.json`
 - `manifest.json`
@@ -212,17 +155,16 @@ in `src/lib/types/ht-types/`. Referenced data files include:
 `views/searchData.json` powers conference search. It contains compact records
 for content titles, people names, organization names, and content tags. Tag
 records are distinct from content records and include stable tag IDs,
-`contentIds`, and `contentCount`; search renders matching tags above ordinary
+`contentIds`, and `contentCount`. Search renders matching tags above ordinary
 results and links them to `/content/?tag=<id>`. Content shown only because a tag
 matched is labeled separately from direct title, person, or organization
-matches. Ranking is deterministic: exact tag names, tag prefixes, and tag
-substrings appear before other direct matches; tag-associated content appears
-after direct results and is deduplicated by content ID.
+matches. Exact tag names rank above prefixes and substrings. Related content follows direct results and is deduplicated by content ID.
 
-## Project Structure
+## Project structure
 
 ```text
 src/
+  app/          App setup and scroll restoration
   routes/       React Router route components
   features/     Domain feature modules
   components/   Shared UI components
@@ -235,15 +177,56 @@ public/
   fonts/        Local web fonts
 ```
 
+## Sharing components with hackertracker-web
+
+Both apps use React 19, React Router 8, TypeScript, and the `@/` alias for `src/`. They build and deploy independently. Shared code lives at identical paths in each repository.
+
+1. Check `scripts/check-shared.mjs` in the Web checkout before editing. It covers page headers, images, Markdown, speaker cards, day tabs, session actions, scroll restoration, progressive loading, and formatting helpers.
+2. Compare the two copies before replacing either. Apply the change to both files, including any new imports. If a new file should stay identical, add its path to the list.
+3. Run the comparison from `hackertracker-web`, then run checks, tests, and a production build in each changed repo. The comparison is read-only and reports missing files and byte differences.
+
+```sh
+# Default layout with the repos side by side
+vp run check:shared
+
+# Alternatively, pass a different Info checkout
+node scripts/check-shared.mjs /path/to/hackertracker-info
+```
+
+Keep data loading, route builders, and storage in the app that owns them. For example, `SessionActions` receives a bookmark callback and calendar factory. Each site's `src/lib/calendar.ts` supplies its own event IDs and URLs to the common `src/lib/ical.ts` serializer. Markdown follows each site's `src/lib/url.ts` rules. Check both themes when changing `ui-*` classes because each app provides its own CSS.
+
+See [the MIT license for hackertracker-web](LICENSE.hackertracker-web) for code copied from that project.
+
+## Validation
+
+Run the following from the repository root with the complete export installed. Building first generates the discovery files checked by the final command.
+
+```sh
+vp check
+vp test
+vp run build
+vp run verify:runtime-json
+```
+
+To validate the actual files copied into a build, run `node scripts/verify-runtime-json-links.mjs dist`. If the browser reports a JSON parse error, inspect the requested `/ht/` URL. An HTML response usually points to missing data or a fallback rewrite.
+
+### Browser checks
+
+Use `vp run preview` after building. Check the following at a narrow mobile width and on desktop.
+
+- Open `/defcon34/schedule/`, change days with the arrow keys, and apply a filter. Open a session and go back. Verify the day, filters, and scroll position.
+- Toggle a bookmark, reload, and open Bookmarks. Download a calendar event and check its time and link.
+- Search People, clear the query, and scroll past the first batch of cards. Open a profile and return. Check keyboard focus and horizontal overflow.
+
+Also check a direct refresh on a detail page and confirm the corresponding `/ht/` request returns JSON. For hosting changes, verify the CSP on the deployed document separately from the local preview.
+
 ## Contributing
 
-Keep changes scoped and static-hosting friendly. Before opening a PR, run the relevant validation commands, preserve the existing URL and trailing-slash behavior, and avoid changes that weaken strict CSP compatibility.
-
-When updating data contracts, keep `hackertracker-info` and `info-export` aligned so generated JSON continues to match the app's expected schemas.
+See [AGENTS.md](AGENTS.md) for repository conventions. Include the routes and tests you checked in your pull request. Coordinate schema changes with [hackertracker-export](https://github.com/junctor/hackertracker-export).
 
 ## Team
 
-Hacker Tracker is maintained by a small group of volunteers:
+Hacker Tracker is maintained by volunteers.
 
 - [Advice-Dog](https://github.com/Advice-Dog) – Android lead
 - [aNullValue](https://github.com/aNullValue) – Project lead & ConfMgr
@@ -252,6 +235,6 @@ Hacker Tracker is maintained by a small group of volunteers:
 
 ## License
 
-MIT
+Released under the [MIT License](LICENSE).
 
 `info.defcon.org` is part of the Hacker Tracker project family for DEF CON attendees.

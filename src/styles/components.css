@@ -749,6 +749,15 @@
   box-shadow: none;
 }
 
+/* Keep labels readable even when a conference exports white text on a bright tag. */
+.ui-tag-chip:is(.ui-content-list-tag, .ui-tag-link-detail, .ui-schedule-session-tag) {
+  border-color: color-mix(in oklab, var(--accent-color, var(--accent)), white 8%);
+  background: color-mix(in oklab, var(--accent-color, var(--accent)) 24%, var(--surface-elevated));
+  color: var(--text-primary);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .ui-tag-chip-strong {
   border-color: rgb(255 255 255 / 0.15);
 }
@@ -1670,7 +1679,6 @@
 
 .ui-filter-tag-button {
   --filter-tag-bg: var(--accent);
-  --filter-tag-fg: white;
 
   cursor: pointer;
   min-height: 2rem;
@@ -1683,8 +1691,8 @@
 
 .ui-filter-tag-button[aria-pressed="true"] {
   border-color: color-mix(in oklab, white, transparent 12%);
-  background: var(--filter-tag-bg);
-  color: var(--filter-tag-fg);
+  background: color-mix(in oklab, var(--filter-tag-bg) 32%, var(--surface-elevated));
+  color: var(--text-primary);
   box-shadow:
     inset 0 0 0 2px color-mix(in oklab, black, transparent 58%),
     0 0 0 2px color-mix(in oklab, var(--focus), transparent 38%);
@@ -1828,6 +1836,11 @@
 .ui-icon-plain:hover {
   background: var(--surface-muted);
   color: color-mix(in oklab, var(--dc34-accent-secondary), white 12%);
+}
+
+.ui-icon-plain[aria-pressed="true"] {
+  background: var(--surface-muted);
+  color: var(--accent-success);
 }
 
 .ui-icon-plain[aria-current="page"] {
@@ -2069,4 +2082,23 @@
     width: 1.5rem;
     height: 1.5rem;
   }
+}
+
+.ui-schedule-card-actions,
+.ui-content-session-actions {
+  position: relative;
+}
+
+:is(.ui-schedule-card-actions, .ui-content-session-actions) .ui-action-status {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: 12rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-2);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  pointer-events: none;
 }

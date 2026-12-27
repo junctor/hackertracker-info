@@ -1,5 +1,5 @@
-import { useMemo, useState, useCallback, useEffect } from "react";
-import { Link } from "react-router";
+import { useMemo, useCallback } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import Head from "@/components/Head";
 import ConferenceLayout from "@/features/app-shell/ConferenceLayout";
@@ -8,10 +8,10 @@ import ErrorScreen from "@/features/app-shell/ErrorScreen";
 import ScheduleSessions from "@/features/schedule/ScheduleSessions";
 import { isScheduleSessionLive } from "@/features/schedule/scheduleTime";
 import { ConferenceManifest } from "@/lib/conferences";
+import { useBookmarks } from "@/lib/hooks/useBookmarks";
 import { useConferenceResourceJson } from "@/lib/hooks/useConferenceJson";
 import { useNowSeconds } from "@/lib/hooks/useNowSeconds";
 import { bookmarkedScheduleDaysFromResource } from "@/lib/scheduleBrowse";
-import { getBookmarks } from "@/lib/storage";
 import { ScheduleBrowseView } from "@/lib/types/ht-types/views";
 import { PageId } from "@/lib/types/page-meta";
 
@@ -19,10 +19,6 @@ type BookmarksPageProps = {
   conf: ConferenceManifest;
   activePageId: PageId;
 };
-
-function normalizeId(id: unknown): string {
-  return String(id);
-}
 
 export default function BookmarksPage({ conf, activePageId }: BookmarksPageProps) {
   const nowSeconds = useNowSeconds();
@@ -32,33 +28,11 @@ export default function BookmarksPage({ conf, activePageId }: BookmarksPageProps
     isLoading,
   } = useConferenceResourceJson<ScheduleBrowseView>(conf, "scheduleBrowse");
 
-  const [bookmarks, setBookmarks] = useState<string[]>(() => getBookmarks().map(normalizeId));
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-
-    const syncBookmarks = () => {
-      setBookmarks(getBookmarks().map(normalizeId));
-    };
-
-    window.addEventListener("storage", syncBookmarks);
-    window.addEventListener("bookmarks:changed", syncBookmarks);
-
-    return () => {
-      window.removeEventListener("storage", syncBookmarks);
-      window.removeEventListener("bookmarks:changed", syncBookmarks);
-    };
-  }, []);
-
-  const scheduleBookmarks = useMemo(() => {
-    return bookmarks
-      .map((bookmark) => Number(bookmark))
-      .filter((bookmark): bookmark is number => Number.isFinite(bookmark));
-  }, [bookmarks]);
+  const bookmarks = useBookmarks();
 
   const days = useMemo(() => {
-    return bookmarkedScheduleDaysFromResource(scheduleResource, scheduleBookmarks);
-  }, [scheduleBookmarks, scheduleResource]);
+    return bookmarkedScheduleDaysFromResource(scheduleResource, bookmarks);
+  }, [bookmarks, scheduleResource]);
 
   const defaultDay = useMemo(() => {
     if (days.length === 0) return null;
@@ -72,7 +46,8 @@ export default function BookmarksPage({ conf, activePageId }: BookmarksPageProps
     return days[0].day;
   }, [days, nowSeconds]);
 
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const selectedDay = params.get("day");
 
   const resolvedDay = useMemo(() => {
     if (selectedDay && days.some(({ day }) => day === selectedDay)) {
@@ -81,9 +56,14 @@ export default function BookmarksPage({ conf, activePageId }: BookmarksPageProps
     return defaultDay;
   }, [defaultDay, days, selectedDay]);
 
-  const handleSelectDay = useCallback((day: string) => {
-    setSelectedDay(day);
-  }, []);
+  const handleSelectDay = useCallback(
+    (day: string) => {
+      const next = new URLSearchParams(params);
+      next.set("day", day);
+      setParams(next, { replace: true });
+    },
+    [params, setParams],
+  );
 
   if (isLoading) {
     return <ConferenceLoadingScreen conference={conf} activePageId={activePageId} />;
@@ -114,7 +94,7 @@ export default function BookmarksPage({ conf, activePageId }: BookmarksPageProps
             days={days}
             selectedDay={resolvedDay}
             onSelectDay={handleSelectDay}
-            bookmarks={scheduleBookmarks}
+            bookmarks={bookmarks}
             nowSeconds={nowSeconds}
             activeFilter="bookmarks"
           />

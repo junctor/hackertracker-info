@@ -1,20 +1,15 @@
-import {
-  BookmarkIcon as BookmarkIconOutline,
-  CalendarIcon,
-  MapPinIcon,
-} from "@heroicons/react/24/outline";
-import { BookmarkIcon as BookmarkIconSolid } from "@heroicons/react/24/solid";
-import { useMemo, type MouseEvent } from "react";
+import { MapPinIcon } from "@heroicons/react/24/outline";
+import { useMemo } from "react";
 import { Link } from "react-router";
 
 import type { ConferenceManifest } from "@/lib/conferences";
 import type { DetailSessionView } from "@/lib/types/ht-types";
 
-import { addSessionToCalendar } from "@/lib/cal";
+import SessionActions from "@/features/schedule/SessionActions";
+import { generateICal } from "@/lib/calendar";
 import { getAccentStyle } from "@/lib/color";
 import { sessionTime, formatSessionTime } from "@/lib/dates";
-import { useBookmarks } from "@/lib/hooks/useBookmarks";
-import { useTransientStatus } from "@/lib/hooks/useTransientStatus";
+import { toggleBookmark } from "@/lib/storage";
 
 export type ContentSessionProps = {
   conference: ConferenceManifest;
@@ -37,10 +32,6 @@ function ContentSessionCard({
   href,
   title,
 }: ContentSessionProps) {
-  const [bookmark, toggleBookmark] = useBookmarks(session.id, isBookmarked);
-  const actionStatusId = `content-session-action-status-${session.id}`;
-  const [actionStatus, setActionStatus] = useTransientStatus();
-
   const begin = useMemo(() => new Date(session.begin), [session.begin]);
   const end = useMemo(() => new Date(session.end), [session.end]);
   const sameTime = session.end === session.begin;
@@ -49,31 +40,6 @@ function ContentSessionCard({
     ? sessionTime(begin, true, conference.timezone)
     : formatSessionTime(begin, end, conference.timezone);
 
-  const handleBookmarkClick = (e: MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    const nextBookmarked = !bookmark;
-    toggleBookmark();
-    setActionStatus(nextBookmarked ? "Bookmark added." : "Bookmark removed.");
-  };
-
-  const handleCalendarClick = (e: MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    addSessionToCalendar(
-      conference.slug,
-      {
-        description: calendarDescription,
-        id: session.contentId,
-        title: calendarTitle ?? session.title,
-      },
-      session,
-      session.locationName,
-      `DEF_CON_${session.contentId}-${session.id}.ics`,
-      setActionStatus,
-    );
-  };
-  const bookmarkLabel = bookmark
-    ? `Remove bookmark for ${session.title}`
-    : `Add bookmark for ${session.title}`;
   const accentStyle = getAccentStyle(accentColor);
   const titleLabel = title?.trim() || null;
 
@@ -110,36 +76,24 @@ function ContentSessionCard({
         )}
 
         <div className="ui-content-session-actions">
-          <button
-            type="button"
-            title={`Add to calendar for ${calendarTitle ?? session.title}`}
-            aria-label={`Add to calendar for ${calendarTitle ?? session.title}`}
-            aria-describedby={actionStatus ? actionStatusId : undefined}
-            onClick={handleCalendarClick}
-            className="ui-icon-plain"
-          >
-            <CalendarIcon className="ui-icon-sm" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleBookmarkClick}
-            aria-label={bookmarkLabel}
-            aria-pressed={bookmark}
-            aria-describedby={actionStatus ? actionStatusId : undefined}
-            className="ui-icon-plain"
-          >
-            {bookmark ? (
-              <BookmarkIconSolid className="ui-icon-sm" aria-hidden="true" />
-            ) : (
-              <BookmarkIconOutline className="ui-icon-sm" aria-hidden="true" />
-            )}
-          </button>
-          {actionStatus ? (
-            <span id={actionStatusId} role="status" className="ui-action-status">
-              {actionStatus}
-            </span>
-          ) : null}
+          <SessionActions
+            title={calendarTitle ?? session.title}
+            bookmarked={isBookmarked}
+            onToggleBookmark={() => toggleBookmark(session.id)}
+            calendarFileName={`DEF_CON_${session.contentId}-${session.id}.ics`}
+            createCalendar={() =>
+              generateICal(
+                conference.slug,
+                {
+                  description: calendarDescription,
+                  id: session.contentId,
+                  title: calendarTitle ?? session.title,
+                },
+                session,
+                session.locationName,
+              )
+            }
+          />
         </div>
       </div>
     </li>

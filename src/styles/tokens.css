@@ -32,7 +32,7 @@
   --color-surface: color-mix(in oklab, var(--dc34-bg-primary), black 35%);
   --color-surface-elevated: color-mix(in oklab, var(--dc34-bg-primary), black 24%);
   --color-fg: color-mix(in oklab, white, var(--dc34-accent-secondary) 5%);
-  --color-muted: color-mix(in oklab, var(--color-fg), var(--color-bg) 42%);
+  --color-muted: color-mix(in oklab, var(--color-fg), var(--color-bg) 34%);
   --color-border: color-mix(in oklab, var(--dc34-bg-secondary), white 16%);
   --color-border-soft: rgba(148, 163, 184, 0.18);
   --color-overlay: rgba(2, 6, 23, 0.72);
@@ -48,7 +48,7 @@
   --border-chrome: color-mix(in oklab, var(--color-border-soft), white 14%);
   --text-primary: var(--color-fg);
   --text-muted: var(--color-muted);
-  --text-subtle: color-mix(in oklab, var(--color-muted), var(--color-bg) 24%);
+  --text-subtle: color-mix(in oklab, var(--color-fg), var(--color-bg) 41%);
   --accent: var(--dc34-accent-primary);
   --accent-soft: color-mix(in oklab, var(--dc34-accent-primary), transparent 82%);
   --warning: var(--dc34-accent-warning);

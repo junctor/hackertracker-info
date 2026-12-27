@@ -31,24 +31,11 @@ function writeBookmarks(bookmarks: number[]): boolean {
   }
 }
 
-export const addBookmark = (sessionId: number) => {
-  if (typeof window === "undefined") return;
-
-  const bookmarks = readBookmarks();
-  if (bookmarks.includes(sessionId)) return;
-
-  writeBookmarks([...bookmarks, sessionId]);
-};
-
-export const removeBookmark = (sessionId: number) => {
-  if (typeof window === "undefined") return;
-
-  const bookmarks = readBookmarks();
-  const nextBookmarks = bookmarks.filter((b) => b !== sessionId);
-  if (nextBookmarks.length === bookmarks.length) return;
-
-  writeBookmarks(nextBookmarks);
-};
+export function toggleBookmark(sessionId: number) {
+  const bookmarks = new Set(readBookmarks());
+  if (!bookmarks.delete(sessionId)) bookmarks.add(sessionId);
+  return writeBookmarks([...bookmarks]);
+}
 
 export const getBookmarks = (): number[] => {
   if (typeof window === "undefined") return [];

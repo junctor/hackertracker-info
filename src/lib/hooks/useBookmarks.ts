@@ -1,36 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { addBookmark, getBookmarks, removeBookmark } from "@/lib/storage";
+import { getBookmarks } from "@/lib/storage";
 
-export function useBookmarks(sessionId: number, initial: boolean) {
-  const [bookmarked, setBookmarked] = useState<boolean>(() =>
-    typeof window === "undefined" ? initial : getBookmarks().includes(sessionId),
-  );
-
+// Subscribe once per page, regardless of how many sessions are visible.
+export function useBookmarks() {
+  const [bookmarks, setBookmarks] = useState(getBookmarks);
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-
-    const syncBookmark = () => {
-      setBookmarked(getBookmarks().includes(sessionId));
-    };
-
-    syncBookmark();
-    window.addEventListener("storage", syncBookmark);
-    window.addEventListener("bookmarks:changed", syncBookmark);
-
-    return () => {
-      window.removeEventListener("storage", syncBookmark);
-      window.removeEventListener("bookmarks:changed", syncBookmark);
-    };
-  }, [sessionId]);
-
-  const toggle = useCallback(() => {
-    if (bookmarked) {
-      removeBookmark(sessionId);
-    } else {
-      addBookmark(sessionId);
+    function sync(event: Event) {
+      if (event instanceof StorageEvent && event.key !== null && event.key !== "bookmarks") return;
+      setBookmarks(getBookmarks());
     }
-    setBookmarked(getBookmarks().includes(sessionId));
-  }, [bookmarked, sessionId]);
-  return [bookmarked, toggle] as const;
+    window.addEventListener("storage", sync);
+    window.addEventListener("bookmarks:changed", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("bookmarks:changed", sync);
+    };
+  }, []);
+  return bookmarks;
 }

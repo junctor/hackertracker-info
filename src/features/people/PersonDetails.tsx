@@ -1,18 +1,17 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
-import { UserIcon } from "@heroicons/react/24/solid";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import Image from "@/components/Image";
 import Markdown from "@/components/markdown/Markdown";
 import PageHeader from "@/components/ui/PageHeader";
 import { ConferenceManifest } from "@/lib/conferences";
+import { useBookmarks } from "@/lib/hooks/useBookmarks";
 import { contentPath } from "@/lib/routes";
-import { getBookmarks } from "@/lib/storage";
 import { PersonDetailView } from "@/lib/types/ht-types";
-import { getSafeExternalHref, getSafeImageHref } from "@/lib/url";
+import { getSafeExternalHref } from "@/lib/url";
 
 import ContentSession from "../content/ContentSession";
-import { getPersonInitials } from "./personInitials";
+import PersonAvatar from "./PersonAvatar";
+import { getDisplayName, getPersonAvatarUrl } from "./personDisplay";
 
 type Props = {
   person: PersonDetailView["person"];
@@ -32,48 +31,12 @@ const PERSON_ACCENT_CLASS_NAMES = [
   "ui-person-accent-4",
 ];
 
-type AvatarRecord = {
-  avatar?: { url?: string | null } | string | null;
-  avatarUrl?: string | null;
-  image?: string | null;
-  imageUrl?: string | null;
-  name?: string | null;
-};
-
 function getTrimmedText(value?: string | null): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function getPersonName(name?: string | null): string {
-  return getTrimmedText(name).replace(/\s+/g, " ");
-}
-
-function getDisplayName(name?: string | null): string {
-  return getPersonName(name) || "Unknown person";
-}
-
 function getOptionalText(value?: string | null): string | null {
   return getTrimmedText(value) || null;
-}
-
-function getPersonAvatarUrl(person: AvatarRecord): string | null {
-  const nestedAvatar = person.avatar;
-  const nestedAvatarUrl =
-    typeof nestedAvatar === "string"
-      ? nestedAvatar
-      : nestedAvatar && typeof nestedAvatar.url === "string"
-        ? nestedAvatar.url
-        : null;
-
-  const candidates = [person.avatarUrl, person.imageUrl, person.image, nestedAvatarUrl];
-
-  for (const candidate of candidates) {
-    const normalized = getTrimmedText(candidate);
-    const safeUrl = getSafeImageHref(normalized);
-    if (safeUrl) return safeUrl;
-  }
-
-  return null;
 }
 
 function getPersonAccentClassName(name?: string | null): string {
@@ -89,9 +52,7 @@ function getPersonAccentClassName(name?: string | null): string {
 }
 
 export default function PersonDetails({ person, sessions, conference }: Props) {
-  const [hasAvatarError, setHasAvatarError] = useState(false);
   const personName = getDisplayName(person.name);
-  const personInitials = getPersonInitials(person.name);
   const personAvatarUrl = getPersonAvatarUrl(person);
   const personPronouns = getOptionalText(person.pronouns);
   const personDescription = getOptionalText(person.description);
@@ -110,7 +71,8 @@ export default function PersonDetails({ person, sessions, conference }: Props) {
         ),
     [person.affiliations],
   );
-  const bookmarkSet = useMemo(() => new Set(getBookmarks()), []);
+  const bookmarks = useBookmarks();
+  const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
   const sortedLinks = useMemo(
     () =>
       [...(person.links ?? [])]
@@ -132,30 +94,12 @@ export default function PersonDetails({ person, sessions, conference }: Props) {
         <PageHeader
           title={
             <div className="ui-person-details-row">
-              <div
-                className={`ui-person-avatar ui-inset-highlight ui-person-avatar-large ${accentClassName}`}
-              >
-                {personAvatarUrl && !hasAvatarError ? (
-                  <Image
-                    src={personAvatarUrl}
-                    alt={personName}
-                    fillContainer
-                    sizes="(min-width: 640px) 112px, 96px"
-                    className="ui-image-cover"
-                    onError={() => setHasAvatarError(true)}
-                  />
-                ) : (
-                  <>
-                    <div aria-hidden="true" className="ui-avatar-fallback-glow ui-fill-layer" />
-                    {personInitials ? (
-                      <span className="ui-layer-above">{personInitials}</span>
-                    ) : (
-                      <UserIcon className="ui-icon-lg ui-layer-above" aria-hidden="true" />
-                    )}
-                  </>
-                )}
-              </div>
-
+              <PersonAvatar
+                name={personName}
+                url={personAvatarUrl}
+                large
+                className={accentClassName}
+              />
               <div className="ui-person-header-copy">
                 <div className="ui-person-title-line">
                   <div className="ui-person-title-row">

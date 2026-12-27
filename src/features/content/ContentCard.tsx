@@ -41,10 +41,7 @@ export default function ContentCard({ conference, item }: Props) {
                   <li
                     key={tag.id}
                     className="ui-tag-chip ui-tag-chip-strong ui-content-list-tag"
-                    style={{
-                      backgroundColor: tag.colorBackground,
-                      color: tag.colorForeground,
-                    }}
+                    style={getAccentStyle(tag.colorBackground)}
                   >
                     {tag.label}
                   </li>

@@ -17,9 +17,9 @@ import ContentList from "@/features/content/ContentList";
 import { aiMetadata, conferenceDataFeeds, conferencePath } from "@/lib/aiMetadata";
 import { ConferenceManifest } from "@/lib/conferences";
 import { CONTENT_FILTER_INDEX_PATH } from "@/lib/dataContract";
+import { useBookmarks } from "@/lib/hooks/useBookmarks";
 import { useConferenceDetailJson, useConferenceJson } from "@/lib/hooks/useConferenceJson";
 import { conferenceCollectionPath, conferenceMenuPath, contentPath } from "@/lib/routes";
-import { getBookmarks } from "@/lib/storage";
 import { PageId } from "@/lib/types/page-meta";
 import useNumericRouteParam from "@/lib/utils/useNumericRouteParam";
 
@@ -81,7 +81,7 @@ export default function ContentPage({ conf, activePageId }: ContentPageProps) {
 
   const contentDetail = shouldLoadDetails ? contentDetailResource : undefined;
 
-  const bookmarks = useMemo(() => getBookmarks(), []);
+  const bookmarks = useBookmarks();
 
   const metaDescription = useMemo(() => {
     const fallback = `Learn more about ${conf.name} content.`;

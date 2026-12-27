@@ -33,10 +33,10 @@ import {
 } from "@/lib/aiMetadata";
 import { ConferenceManifest } from "@/lib/conferences";
 import { SCHEDULE_FILTER_INDEX_PATH } from "@/lib/dataContract";
+import { useBookmarks } from "@/lib/hooks/useBookmarks";
 import { useConferenceJson, useConferenceResourceJson } from "@/lib/hooks/useConferenceJson";
 import { useNowSeconds } from "@/lib/hooks/useNowSeconds";
 import { conferenceMenuPath } from "@/lib/routes";
-import { getBookmarks } from "@/lib/storage";
 import { FilterIndexView, ScheduleBrowseView } from "@/lib/types/ht-types/views";
 import { PageId } from "@/lib/types/page-meta";
 
@@ -189,7 +189,7 @@ export default function SchedulePage({ conf, activePageId }: SchedulePageProps) 
     isLoading: scheduleLoading,
   } = useConferenceResourceJson<ScheduleBrowseView>(conf, "scheduleBrowse");
 
-  const bookmarks = useMemo(() => getBookmarks(), []);
+  const bookmarks = useBookmarks();
 
   const days = useMemo(() => scheduleResource?.days ?? [], [scheduleResource]);
   const isLiveScheduleAvailable = useMemo(

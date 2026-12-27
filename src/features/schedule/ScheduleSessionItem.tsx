@@ -1,14 +1,12 @@
-import { BookmarkIcon as BookmarkIconOutline, CalendarIcon } from "@heroicons/react/24/outline";
-import { BookmarkIcon as BookmarkIconSolid } from "@heroicons/react/24/solid";
 import React from "react";
 import { Link } from "react-router";
 
-import { addSessionToCalendar } from "@/lib/cal";
+import SessionActions from "@/features/schedule/SessionActions";
+import { generateICal } from "@/lib/calendar";
 import { getAccentStyle } from "@/lib/color";
 import { ConferenceManifest } from "@/lib/conferences";
-import { useBookmarks } from "@/lib/hooks/useBookmarks";
-import { useTransientStatus } from "@/lib/hooks/useTransientStatus";
 import { contentPath } from "@/lib/routes";
+import { toggleBookmark } from "@/lib/storage";
 
 import type { ScheduleSessionViewModel } from "./ScheduleSessions";
 
@@ -29,45 +27,11 @@ const ScheduleSessionItem = React.memo(function ScheduleSessionItem({
   nowSeconds,
   isHighlighted = false,
 }: Props) {
-  const [bookmark, toggleBookmark] = useBookmarks(session.id, isBookmarked);
-  const actionStatusId = `schedule-session-action-status-${session.id}`;
-  const [actionStatus, setActionStatus] = useTransientStatus();
-
   const href = contentPath(conf, session.contentId);
   const accentStyle = getAccentStyle(session.color);
 
-  const handleBookmarkClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const nextBookmarked = !bookmark;
-    toggleBookmark();
-    setActionStatus(nextBookmarked ? "Bookmark added." : "Bookmark removed.");
-  };
-
-  const handleCalendarClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    addSessionToCalendar(
-      conf.slug,
-      {
-        id: session.contentId,
-        title: session.title,
-      },
-      {
-        begin: session.beginIso,
-        end: session.endIso,
-        id: session.id,
-      },
-      session.locationName,
-      `DEF_CON_${session.contentId}-${session.id}.ics`,
-      setActionStatus,
-    );
-  };
-
   const isLive = isScheduleSessionLive(session, nowSeconds);
   const isNext = isScheduleSessionStartingSoon(session, nowSeconds);
-  const bookmarkLabel = bookmark
-    ? `Remove bookmark for ${session.title}`
-    : `Add bookmark for ${session.title}`;
   const visibleTags = session.tags;
   const hiddenTagCount = session.tagCount - visibleTags.length;
 
@@ -118,7 +82,7 @@ const ScheduleSessionItem = React.memo(function ScheduleSessionItem({
                     <li
                       key={tag.id}
                       className="ui-tag-chip ui-tag-chip-strong ui-schedule-session-tag"
-                      style={{ backgroundColor: tag.colorBackground, color: tag.colorForeground }}
+                      style={getAccentStyle(tag.colorBackground)}
                     >
                       {tag.label}
                     </li>
@@ -135,36 +99,27 @@ const ScheduleSessionItem = React.memo(function ScheduleSessionItem({
         </Link>
 
         <div className="ui-schedule-card-actions">
-          <button
-            type="button"
-            title={`Add to calendar for ${session.title}`}
-            aria-label={`Add to calendar for ${session.title}`}
-            aria-describedby={actionStatus ? actionStatusId : undefined}
-            onClick={handleCalendarClick}
-            className="ui-icon-plain"
-          >
-            <CalendarIcon className="ui-icon-sm" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleBookmarkClick}
-            aria-label={bookmarkLabel}
-            aria-pressed={bookmark}
-            aria-describedby={actionStatus ? actionStatusId : undefined}
-            className="ui-icon-plain"
-          >
-            {bookmark ? (
-              <BookmarkIconSolid className="ui-icon-sm" aria-hidden="true" />
-            ) : (
-              <BookmarkIconOutline className="ui-icon-sm" aria-hidden="true" />
-            )}
-          </button>
-          {actionStatus ? (
-            <span id={actionStatusId} role="status" className="ui-action-status">
-              {actionStatus}
-            </span>
-          ) : null}
+          <SessionActions
+            title={session.title}
+            bookmarked={isBookmarked}
+            onToggleBookmark={() => toggleBookmark(session.id)}
+            calendarFileName={`DEF_CON_${session.contentId}-${session.id}.ics`}
+            createCalendar={() =>
+              generateICal(
+                conf.slug,
+                {
+                  id: session.contentId,
+                  title: session.title,
+                },
+                {
+                  begin: session.beginIso,
+                  end: session.endIso,
+                  id: session.id,
+                },
+                session.locationName,
+              )
+            }
+          />
         </div>
       </div>
     </article>

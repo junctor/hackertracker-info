@@ -90,6 +90,7 @@ vp preview
 vp check
 vp lint
 vp fmt --check
+vp test
 ```
 
 To apply formatter changes:
@@ -150,15 +151,27 @@ Typical local refresh workflow from a sibling exporter checkout:
 
 ```bash
 cd hackertracker-export
-go run ./cmd/hackertracker info --conference DCTME2026 DCSG2 DEFCON35 DCSG2026 DEFCON34 DEFCON33 DEFCONBAHRAIN2025 DCTSG202610
+go run ./cmd/hackertracker info \
+  --conference DCTSG202610 \
+  --conference DCTME2026 \
+  --conference DCSG2 \
+  --conference DEFCON35 \
+  --conference DEFCON34 \
+  --conference DCSG2026 \
+  --conference DEFCONBAHRAIN2025 \
+  --conference DEFCON33
 rm -rf ../hackertracker-info/public/ht
-cp -r out/ht ../hackertracker-info/public/
+cp -R out/ht ../hackertracker-info/public/ht
+cd ../hackertracker-info
+node scripts/verify-runtime-json-links.mjs
+vp test
 ```
 
-Replacing the whole directory prevents removed schema files from surviving a merge. Production
-data refreshes should likewise publish `out/ht` directly to the host's `/ht` directory. No Vite
-build or public-index generation is required; the browser reads the JSON at runtime and uses the
-64-byte manifest to invalidate its IndexedDB cache.
+The conference codes should match the `code` values in this file's
+`src/lib/conferences.ts`. Replacing the whole directory prevents removed schema files from
+surviving a merge. Production data refreshes should likewise publish `out/ht` directly to the
+host's `/ht` directory. No Vite build or public-index generation is required; the browser reads
+the JSON at runtime and uses the manifest to invalidate its IndexedDB cache.
 
 Typical data layout:
 
